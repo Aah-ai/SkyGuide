@@ -1,0 +1,873 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>FlightAI – Demo Booking Experience</title>
+
+<!-- Optional: barcode (ticket still works without it) -->
+<script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.5/dist/JsBarcode.all.min.js"></script>
+
+<style>
+    * { box-sizing: border-box; }
+
+    body {
+        margin: 0;
+        font-family: "Segoe UI", system-ui, sans-serif;
+        background: url("plane.jpg") no-repeat center center fixed;
+        background-size: cover;
+        min-height: 100vh;
+        display: flex;
+        justify-content: center;
+        align-items: flex-start;
+        padding: 40px 20px;
+        color: #fff;
+        position: relative;
+    }
+
+    body::before {
+        content: "";
+        position: fixed;
+        inset: 0;
+        background: rgba(0,0,0,0.6);
+        z-index: -1;
+    }
+
+    .card {
+        width: 100%;
+        max-width: 960px;
+        background: rgba(255,255,255,0.96);
+        border-radius: 18px;
+        padding: 24px;
+        border: 2px solid #D4AF37;
+        box-shadow: 0 12px 40px rgba(0,0,0,0.55);
+        margin-bottom: 24px;
+        color: #003A70;
+    }
+
+    h1, h2, h3 {
+        margin-top: 0;
+        text-align: center;
+        color: #003A70;
+    }
+
+    label {
+        font-weight: 600;
+        color: #003A70;
+        font-size: 14px;
+    }
+
+    input, select {
+        width: 100%;
+        padding: 9px 10px;
+        margin-top: 4px;
+        margin-bottom: 14px;
+        border-radius: 8px;
+        border: 1px solid #c5c5c5;
+        font-size: 14px;
+    }
+
+    .btn {
+        display: inline-block;
+        padding: 11px 18px;
+        background: #005BBB;
+        color: white;
+        border: none;
+        border-radius: 10px;
+        font-size: 14px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: 0.18s ease;
+    }
+
+    .btn.full { width: 100%; text-align: center; }
+
+    .btn:hover {
+        background: #003A70;
+        transform: translateY(-1px);
+        box-shadow: 0 6px 18px rgba(0,0,0,0.35);
+    }
+
+    #bookingError {
+        text-align: center;
+        font-weight: 600;
+        font-size: 14px;
+        color: #b00020;
+    }
+
+    #bookingResult {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+        gap: 12px;
+        margin-top: 10px;
+    }
+
+    .flight-card {
+        background: #ffffff;
+        border-radius: 12px;
+        border: 2px solid #D4AF37;
+        padding: 12px 14px;
+        font-size: 14px;
+        color: #003A70;
+    }
+
+    .flight-card h3 { margin: 0 0 4px 0; font-size: 15px; }
+    .flight-card p { margin: 2px 0; }
+
+    .flight-card a {
+        color: #005BBB;
+        font-weight: 600;
+        text-decoration: none;
+        font-size: 13px;
+    }
+
+    .flight-card a:hover { text-decoration: underline; }
+
+    /* Ticket layout – Etihad-style */
+    .ticket-wrapper {
+        background: #fdfaf5;
+        border-radius: 18px;
+        padding: 18px 20px;
+        border: 2px solid #b08a3c;
+        color: #1b2740;
+        font-family: "Segoe UI", system-ui, sans-serif;
+        max-width: 720px;
+        margin: auto;
+        box-shadow: 0 8px 25px rgba(0,0,0,0.25);
+        display: grid;
+        grid-template-columns: 2fr 1.2fr;
+        gap: 16px;
+    }
+
+    .ticket-left, .ticket-right {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+    }
+
+    .ticket-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        border-bottom: 1px solid rgba(0,0,0,0.12);
+        padding-bottom: 6px;
+        margin-bottom: 4px;
+    }
+
+    .ticket-airline {
+        font-weight: 700;
+        font-size: 16px;
+        text-transform: uppercase;
+    }
+
+    .ticket-logo {
+        font-size: 11px;
+        text-align: right;
+        color: #b08a3c;
+    }
+
+    .ticket-row {
+        display: flex;
+        justify-content: space-between;
+        font-size: 13px;
+    }
+
+    .ticket-label {
+        font-size: 11px;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        color: #7a7a7a;
+    }
+
+    .ticket-value {
+        font-size: 14px;
+        font-weight: 600;
+        color: #1b2740;
+    }
+
+    .ticket-big {
+        font-size: 26px;
+        font-weight: 700;
+        letter-spacing: 0.08em;
+    }
+
+    .ticket-small {
+        font-size: 11px;
+        color: #7a7a7a;
+    }
+
+    .ticket-divider {
+        border-top: 1px dashed rgba(0,0,0,0.25);
+        margin: 8px 0;
+    }
+
+    .ticket-class-tag {
+        display: inline-block;
+        padding: 3px 8px;
+        border-radius: 999px;
+        font-size: 11px;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+    }
+
+    /* Class-based styles */
+    .ticket-eco .ticket-class-tag {
+        background: #e3f2fd;
+        color: #0d47a1;
+    }
+    .ticket-biz .ticket-class-tag {
+        background: #fff3e0;
+        color: #e65100;
+    }
+    .ticket-first .ticket-class-tag {
+        background: #fff8e1;
+        color: #b08a3c;
+    }
+
+    .ticket-eco { border-color: #0d47a1; }
+    .ticket-biz { border-color: #e65100; }
+    .ticket-first { border-color: #b08a3c; }
+
+    .barcode-box {
+        margin-top: 10px;
+        text-align: center;
+    }
+
+    .barcode-box svg {
+        width: 100%;
+        max-width: 260px;
+        height: 60px;
+    }
+
+    .barcode-note {
+        font-size: 9px;
+        color: #7a7a7a;
+        margin-top: 4px;
+    }
+
+    /* Chatbot button */
+    #chatButton {
+        position: fixed;
+        bottom: 22px;
+        right: 22px;
+        background: #005BBB;
+        color: white;
+        width: 60px;
+        height: 60px;
+        border-radius: 50%;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        font-size: 28px;
+        cursor: pointer;
+        box-shadow: 0 6px 20px rgba(0,0,0,0.35);
+        z-index: 9999;
+    }
+
+    /* Chat window */
+    #chatWindow {
+        position: fixed;
+        bottom: 95px;
+        right: 22px;
+        width: 320px;
+        height: 430px;
+        background: #ffffff;
+        border-radius: 12px;
+        border: 2px solid #D4AF37;
+        display: none;
+        flex-direction: column;
+        box-shadow: 0 10px 30px rgba(0,0,0,0.45);
+        z-index: 9999;
+        overflow: hidden;
+        font-size: 14px;
+    }
+
+    #chatHeader {
+        background: #005BBB;
+        color: white;
+        padding: 10px 12px;
+        text-align: center;
+        font-weight: 600;
+    }
+
+    #chatMessages {
+        flex: 1;
+        padding: 10px;
+        overflow-y: auto;
+        background: #f5f7fb;
+        color: #4da6ff;
+    }
+
+    .chat-line { margin-bottom: 8px; color: #4da6ff; }
+    .chat-line strong { color: #1e90ff; }
+
+    #chatInputArea {
+        display: flex;
+        border-top: 1px solid #ddd;
+        background: #ffffff;
+    }
+
+    #chatInputArea input {
+        flex: 1;
+        padding: 9px;
+        border: none;
+        outline: none;
+        font-size: 13px;
+        color: #4da6ff;
+    }
+
+    #chatInputArea button {
+        background: #005BBB;
+        color: white;
+        border: none;
+        padding: 0 14px;
+        cursor: pointer;
+        font-size: 13px;
+        font-weight: 600;
+    }
+
+    @media (max-width: 768px) {
+        body { padding: 20px 10px; }
+        .card { padding: 18px; }
+        .ticket-wrapper {
+            grid-template-columns: 1fr;
+        }
+    }
+
+    /* PRINT: only print the ticket, full page */
+    @media print {
+        body {
+            background: #ffffff !important;
+            padding: 0;
+        }
+        #loginCard, #mainCard, #chatButton, #chatWindow {
+            display: none !important;
+        }
+        #ticketPage {
+            display: block !important;
+            margin: 0;
+        }
+        #ticketDesign {
+            box-shadow: none;
+            border-radius: 0;
+            border: 1px solid #000;
+            max-width: 100%;
+        }
+    }
+</style>
+</head>
+
+<body>
+
+<!-- LOGIN -->
+<div class="card" id="loginCard">
+    <h2>Login (Demo)</h2>
+    <p style="text-align:center; font-size:14px;">
+        This is a <strong>demo login</strong>. Use any username and password to continue.
+    </p>
+
+    <label>Username</label>
+    <input type="text" id="username" placeholder="Enter username">
+
+    <label>Password</label>
+    <input type="password" id="password" placeholder="Enter password">
+
+    <button class="btn full" onclick="demoLogin()">Login (Demo)</button>
+
+    <p id="loginMsg" style="text-align:center; color:#b00020; font-size:13px;"></p>
+</div>
+
+<!-- MAIN -->
+<div class="card" id="mainCard" style="display:none;">
+    <h1>FlightAI Demo Experience</h1>
+    <p style="text-align:center; font-size:14px; margin-bottom:20px;">
+        Explore a <strong>safe, demo-only</strong> flight booking interface with a built-in assistant to guide you.
+    </p>
+
+    <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap:20px; align-items:flex-start;">
+
+        <!-- SYSTEM -->
+        <div>
+            <h3>System Tools</h3>
+            <p id="msg" style="font-size:14px; min-height:18px;"></p>
+            <button class="btn full" onclick="document.getElementById('msg').textContent='System check complete. Everything is running smoothly ✈️';">
+                Run System Check
+            </button>
+        </div>
+
+        <!-- BOOKING -->
+        <div>
+            <h3>Search Demo Flights</h3>
+
+            <label>From</label>
+            <input type="text" id="from" placeholder="e.g. Abu Dhabi">
+
+            <label>To</label>
+            <input type="text" id="to" placeholder="e.g. London">
+
+            <label>Date</label>
+            <input type="date" id="date">
+
+            <label>Class</label>
+            <select id="cabinClass">
+                <option value="Economy">Economy</option>
+                <option value="Business">Business</option>
+                <option value="First">First</option>
+            </select>
+
+            <label>Passengers</label>
+            <select id="passengers">
+                <option>1 Passenger</option>
+                <option>2 Passengers</option>
+                <option>3 Passengers</option>
+                <option>4 Passengers</option>
+            </select>
+
+            <button class="btn full" onclick="bookFlight()">Search Flights</button>
+
+            <p id="bookingError"></p>
+            <div id="bookingResult"></div>
+        </div>
+
+        <!-- PAYMENT -->
+        <div>
+            <h3>Demo Payment</h3>
+            <p id="paymentInfo" style="font-size:14px; min-height:80px; color:#003A70;">
+                Select a flight to see payment details.
+            </p>
+
+            <label>Card Number (Demo Only)</label>
+            <input type="text" id="cardNumber" placeholder="0000 0000 0000 0000">
+
+            <button class="btn full" onclick="generateTicket()">
+                Pay Now (Demo)
+            </button>
+
+            <p style="font-size:12px; color:#777; margin-top:6px;">
+                This is a demo-only payment screen. No real payment will be made.
+            </p>
+        </div>
+    </div>
+
+    <!-- TICKET -->
+    <div id="ticketPage" style="margin-top:24px; display:none;">
+        <h2>Your Demo Boarding Pass</h2>
+
+        <div id="ticketDesign" class="ticket-wrapper ticket-eco">
+            <!-- LEFT SIDE -->
+            <div class="ticket-left">
+                <div class="ticket-header">
+                    <div>
+                        <div class="ticket-airline" id="ticketAirline">Etihad Airways</div>
+                        <div class="ticket-small">BOARDING PASS</div>
+                    </div>
+                    <div class="ticket-logo">
+                        FlightAI Demo<br>
+                        Abu Dhabi • UAE
+                    </div>
+                </div>
+
+                <div class="ticket-row">
+                    <div>
+                        <div class="ticket-label">Passenger</div>
+                        <div class="ticket-value" id="ticketPassenger">Demo User</div>
+                    </div>
+                    <div>
+                        <div class="ticket-label">PNR</div>
+                        <div class="ticket-value" id="ticketPNR"></div>
+                    </div>
+                </div>
+
+                <div class="ticket-divider"></div>
+
+                <div class="ticket-row">
+                    <div>
+                        <div class="ticket-label">From</div>
+                        <div class="ticket-big" id="ticketFromCode">AUH</div>
+                        <div class="ticket-small" id="ticketFromName">Abu Dhabi</div>
+                    </div>
+                    <div style="text-align:right;">
+                        <div class="ticket-label">To</div>
+                        <div class="ticket-big" id="ticketToCode">LHR</div>
+                        <div class="ticket-small" id="ticketToName">London</div>
+                    </div>
+                </div>
+
+                <div class="ticket-row">
+                    <div>
+                        <div class="ticket-label">Flight</div>
+                        <div class="ticket-value" id="ticketFlight"></div>
+                    </div>
+                    <div>
+                        <div class="ticket-label">Class</div>
+                        <div class="ticket-class-tag" id="ticketClassTag">ECONOMY</div>
+                    </div>
+                </div>
+
+                <div class="ticket-row">
+                    <div>
+                        <div class="ticket-label">Departure</div>
+                        <div class="ticket-value" id="ticketDeparture"></div>
+                    </div>
+                    <div>
+                        <div class="ticket-label">Boarding</div>
+                        <div class="ticket-value" id="ticketBoarding"></div>
+                    </div>
+                </div>
+
+                <div class="ticket-row">
+                    <div>
+                        <div class="ticket-label">Gate</div>
+                        <div class="ticket-value" id="ticketGate"></div>
+                    </div>
+                    <div>
+                        <div class="ticket-label">Seat</div>
+                        <div class="ticket-value" id="ticketSeat"></div>
+                    </div>
+                </div>
+
+                <div class="ticket-row">
+                    <div>
+                        <div class="ticket-label">Terminal</div>
+                        <div class="ticket-value" id="ticketTerminal">T3</div>
+                    </div>
+                    <div>
+                        <div class="ticket-label">Status</div>
+                        <div class="ticket-value">CONFIRMED (DEMO)</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- RIGHT SIDE (stub) -->
+            <div class="ticket-right">
+                <div class="ticket-header">
+                    <div class="ticket-small">BOARDING PASS</div>
+                    <div class="ticket-small" id="ticketShortFlight"></div>
+                </div>
+
+                <div class="ticket-row">
+                    <div>
+                        <div class="ticket-label">Seat</div>
+                        <div class="ticket-value" id="ticketSeatStub"></div>
+                    </div>
+                    <div>
+                        <div class="ticket-label">Gate</div>
+                        <div class="ticket-value" id="ticketGateStub"></div>
+                    </div>
+                </div>
+
+                <div class="ticket-row">
+                    <div>
+                        <div class="ticket-label">Boarding</div>
+                        <div class="ticket-value" id="ticketBoardingStub"></div>
+                    </div>
+                    <div>
+                        <div class="ticket-label">Class</div>
+                        <div class="ticket-value" id="ticketClassStub"></div>
+                    </div>
+                </div>
+
+                <div class="ticket-row">
+                    <div>
+                        <div class="ticket-label">PNR</div>
+                        <div class="ticket-value" id="ticketPNRStub"></div>
+                    </div>
+                </div>
+
+                <div class="barcode-box">
+                    <svg id="barcode"></svg>
+                    <div class="barcode-note">
+                        Demo boarding pass only – no real travel or payment is created.
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <button class="btn full" style="margin-top:12px;" onclick="downloadTicket()">
+            Download / Print Ticket (PDF)
+        </button>
+    </div>
+</div>
+
+<!-- CHATBOT BUTTON -->
+<div id="chatButton" onclick="toggleChat()">💬</div>
+
+<!-- CHATBOT WINDOW -->
+<div id="chatWindow">
+    <div id="chatHeader">FlightAI Assistant</div>
+    <div id="chatMessages"></div>
+    <div id="chatInputArea">
+        <input type="text" id="chatInput" placeholder="Ask about flights..." onkeydown="if(event.key==='Enter') sendMessage()">
+        <button onclick="sendMessage()">Send</button>
+    </div>
+</div>
+
+<script>
+let selectedFlightData = null;
+let selectedClass = "Economy";
+
+const flightsData = [
+    {
+        id: "EY11",
+        airline: "Etihad Airways",
+        fullName: "Etihad EY11",
+        fromName: "Abu Dhabi",
+        fromCode: "AUH",
+        toName: "London",
+        toCode: "LHR",
+        departureTime: "09:45",
+        arrivalTime: "13:25",
+        price: { Economy: "1,180 AED", Business: "4,950 AED", First: "9,800 AED" }
+    },
+    {
+        id: "EY17",
+        airline: "Etihad Airways",
+        fullName: "Etihad EY17",
+        fromName: "Abu Dhabi",
+        fromCode: "AUH",
+        toName: "London",
+        toCode: "LHR",
+        departureTime: "14:10",
+        arrivalTime: "17:55",
+        price: { Economy: "1,250 AED", Business: "5,200 AED", First: "10,200 AED" }
+    },
+    {
+        id: "EY25",
+        airline: "Etihad Airways",
+        fullName: "Etihad EY25",
+        fromName: "Abu Dhabi",
+        fromCode: "AUH",
+        toName: "London",
+        toCode: "LHR",
+        departureTime: "19:20",
+        arrivalTime: "23:05",
+        price: { Economy: "980 AED", Business: "4,300 AED", First: "8,900 AED" }
+    }
+];
+
+function demoLogin() {
+    const user = document.getElementById("username").value.trim();
+    const pass = document.getElementById("password").value.trim();
+
+    if (!user || !pass) {
+        document.getElementById("loginMsg").textContent = "Please enter both a username and password.";
+        return;
+    }
+
+    document.getElementById("loginMsg").textContent = "";
+    document.getElementById("loginCard").style.display = "none";
+    document.getElementById("mainCard").style.display = "block";
+}
+
+function bookFlight() {
+    const from = document.getElementById("from").value.trim();
+    const to = document.getElementById("to").value.trim();
+    const date = document.getElementById("date").value;
+    selectedClass = document.getElementById("cabinClass").value;
+
+    if (!from || !to || !date) {
+        document.getElementById("bookingError").textContent = "Please fill all fields.";
+        return;
+    }
+
+    document.getElementById("bookingError").textContent = "";
+
+    let html = "";
+    flightsData.forEach(f => {
+        const price = f.price[selectedClass] || f.price.Economy;
+        html += `
+        <div class="flight-card">
+            <h3>${f.fullName}</h3>
+            <p>${f.departureTime} → ${f.arrivalTime} • ${price}</p>
+            <p>Route: ${from} → ${to}</p>
+            <p>Class: ${selectedClass}</p>
+            <a href="#" onclick="openPayment('${f.id}', '${from}', '${to}'); return false;">Demo Payment</a>
+        </div>`;
+    });
+
+    document.getElementById("bookingResult").innerHTML = html;
+}
+
+function openPayment(flightId, fromCity, toCity) {
+    selectedFlightData = flightsData.find(f => f.id === flightId);
+    if (!selectedFlightData) return;
+
+    const price = selectedFlightData.price[selectedClass] || selectedFlightData.price.Economy;
+
+    document.getElementById("paymentInfo").innerHTML =
+        `<strong>${selectedFlightData.fullName}</strong><br>
+         Route: ${fromCity} → ${toCity}<br>
+         Departure: ${selectedFlightData.departureTime}<br>
+         Class: ${selectedClass}<br>
+         Price: ${price}<br><br>
+         This is a <strong>demo-only</strong> payment screen. No real payment will be made.`;
+
+    document.getElementById("ticketPage").style.display = "none";
+}
+
+function getRandomSeat() {
+    const row = Math.floor(Math.random() * (32 - 5 + 1)) + 5;
+    const letters = ["A","B","C","D","E","F"];
+    const letter = letters[Math.floor(Math.random() * letters.length)];
+    return row + letter;
+}
+
+function getRandomGate() {
+    const letters = ["A","B","C","D","E"];
+    const letter = letters[Math.floor(Math.random() * letters.length)];
+    const num = Math.floor(Math.random() * 20) + 1;
+    return letter + num;
+}
+
+function getBoardingTime(depTime) {
+    let [h, m] = depTime.split(":").map(Number);
+    let total = h * 60 + m;
+    total -= 45;
+    if (total < 0) total += 24 * 60;
+    let bh = Math.floor(total / 60);
+    let bm = total % 60;
+    return (bh < 10 ? "0" + bh : bh) + ":" + (bm < 10 ? "0" + bm : bm);
+}
+
+function generatePNR() {
+    const letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+    let p = "";
+    for (let i = 0; i < 6; i++) {
+        if (i < 3) p += letters[Math.floor(Math.random() * letters.length)];
+        else p += Math.floor(Math.random() * 10);
+    }
+    return p;
+}
+
+function applyClassStyling() {
+    const wrapper = document.getElementById("ticketDesign");
+    wrapper.classList.remove("ticket-eco", "ticket-biz", "ticket-first");
+
+    const tag = document.getElementById("ticketClassTag");
+    const stub = document.getElementById("ticketClassStub");
+
+    if (selectedClass === "Economy") {
+        wrapper.classList.add("ticket-eco");
+        tag.textContent = "ECONOMY";
+        stub.textContent = "ECONOMY";
+    } else if (selectedClass === "Business") {
+        wrapper.classList.add("ticket-biz");
+        tag.textContent = "BUSINESS";
+        stub.textContent = "BUSINESS";
+    } else {
+        wrapper.classList.add("ticket-first");
+        tag.textContent = "FIRST";
+        stub.textContent = "FIRST";
+    }
+}
+
+function generateTicket() {
+    if (!selectedFlightData) {
+        alert("Please select a flight and open Demo Payment first.");
+        return;
+    }
+
+    const card = document.getElementById("cardNumber").value.trim();
+    if (!card) {
+        alert("Enter any demo card number to continue.");
+        return;
+    }
+
+    const seat = getRandomSeat();
+    const gate = getRandomGate();
+    const boarding = getBoardingTime(selectedFlightData.departureTime);
+    const pnr = generatePNR();
+
+    document.getElementById("ticketAirline").textContent = selectedFlightData.airline;
+    document.getElementById("ticketPassenger").textContent = "Demo User";
+    document.getElementById("ticketPNR").textContent = pnr;
+    document.getElementById("ticketPNRStub").textContent = pnr;
+
+    document.getElementById("ticketFromCode").textContent = selectedFlightData.fromCode;
+    document.getElementById("ticketFromName").textContent = selectedFlightData.fromName;
+    document.getElementById("ticketToCode").textContent = selectedFlightData.toCode;
+    document.getElementById("ticketToName").textContent = selectedFlightData.toName;
+
+    document.getElementById("ticketFlight").textContent = selectedFlightData.fullName;
+    document.getElementById("ticketShortFlight").textContent = selectedFlightData.id;
+
+    document.getElementById("ticketDeparture").textContent = selectedFlightData.departureTime;
+    document.getElementById("ticketBoarding").textContent = boarding;
+    document.getElementById("ticketGate").textContent = gate;
+    document.getElementById("ticketSeat").textContent = seat;
+
+    document.getElementById("ticketBoardingStub").textContent = boarding;
+    document.getElementById("ticketGateStub").textContent = gate;
+    document.getElementById("ticketSeatStub").textContent = seat;
+
+    applyClassStyling();
+
+    if (window.JsBarcode) {
+        try {
+            JsBarcode("#barcode", pnr, {
+                format: "CODE128",
+                lineColor: "#000000",
+                width: 2,
+                height: 60,
+                displayValue: false
+            });
+        } catch (e) {
+            console.warn("Barcode generation failed:", e);
+        }
+    }
+
+    document.getElementById("ticketPage").style.display = "block";
+    window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' });
+}
+
+function downloadTicket() {
+    // Works in every environment: user can save as PDF
+    window.print();
+}
+
+/* CHATBOT */
+function toggleChat() {
+    const chat = document.getElementById("chatWindow");
+    chat.style.display = chat.style.display === "flex" ? "none" : "flex";
+
+    if (!document.getElementById("chatMessages").dataset.init) {
+        addMessage("FlightAI", "Hello! I can help you compare flights, explain prices, or guide you through booking.");
+        document.getElementById("chatMessages").dataset.init = "true";
+    }
+}
+
+function sendMessage() {
+    const input = document.getElementById("chatInput");
+    const msg = input.value.trim();
+    if (!msg) return;
+
+    addMessage("You", msg);
+    input.value = "";
+
+    setTimeout(() => {
+        addMessage("FlightAI", getAIResponse(msg.toLowerCase()));
+    }, 300);
+}
+
+function addMessage(sender, text) {
+    const box = document.getElementById("chatMessages");
+    box.innerHTML += `<div class="chat-line"><strong>${sender}:</strong> ${text}</div>`;
+    box.scrollTop = box.scrollHeight;
+}
+
+function getAIResponse(msg) {
+    if (msg.includes("which flight")) return "Best comfort: EY11. Best value: EY25. All are Etihad demo flights.";
+    if (msg.includes("price")) return "Economy from ~980 AED, Business from ~4,300 AED, First from ~8,900 AED (demo values).";
+    if (msg.includes("class")) return "Economy is standard, Business adds comfort and space, First is ultra-premium.";
+    if (msg.includes("book")) return "Flow: Login → Search flights → Choose one → Demo Payment → Pay Now (Demo) → Boarding pass.";
+    if (msg.includes("ticket")) return "After Pay Now (Demo), your Etihad-style boarding pass appears with gate, seat, PNR, and barcode.";
+    if (msg.includes("help") || msg.includes("how to start"))
+        return "Start by logging in with any username and password, then search flights, choose one, and use Demo Payment.";
+
+    return "I can help you compare flights, explain classes, or guide you through the booking flow.";
+}
+</script>
+
+</body>
+</html>
